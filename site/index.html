@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitStar Weekly</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --card: #ffffff; --text: #1f2328; --muted: #59636e;
+    --border: #d1d9e0; --accent: #0969da; --star: #9a6700;
+    --new-bg: #dafbe1; --new-fg: #1a7f37; --ai-bg: #ddf4ff; --ai-fg: #0550ae;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --card: #151b23; --text: #e6edf3; --muted: #9198a1;
+      --border: #3d444d; --accent: #4493f8; --star: #e3b341;
+      --new-bg: #1a3a24; --new-fg: #57d364; --ai-bg: #12263f; --ai-fg: #79c0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  select, .tab { font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; }
+  .tab { cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .spacer { flex: 1; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px; display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; }
+  .rank { font-size: 20px; font-weight: 700; color: var(--muted); }
+  .name { font-weight: 600; font-size: 16px; color: var(--accent); text-decoration: none; word-break: break-word; }
+  .name:hover { text-decoration: underline; }
+  .desc { margin: 4px 0 8px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; }
+  .meta a { color: var(--accent); text-decoration: none; }
+  .badge { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
+  .new { background: var(--new-bg); color: var(--new-fg); }
+  .ai { background: var(--ai-bg); color: var(--ai-fg); }
+  .topics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .topic { font-size: 12px; color: var(--ai-fg); background: var(--ai-bg); padding: 1px 8px; border-radius: 999px; }
+  .gain { text-align: right; white-space: nowrap; color: var(--star); font-weight: 700; }
+  .gain small { display: block; color: var(--muted); font-weight: 400; }
+  .empty, footer { color: var(--muted); }
+  footer { margin-top: 24px; font-size: 13px; }
+  @media (max-width: 560px) {
+    li { grid-template-columns: 24px 1fr; }
+    .gain { grid-column: 2; text-align: left; }
+    .gain small { display: inline; margin-left: 4px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>⭐ GitStar Weekly</h1>
+  <p class="sub">Top repo GitHub tăng sao nhiều nhất trong tuần — tự động cập nhật 12:00 trưa thứ 6.</p>
+
+  <div class="controls">
+    <select id="week" aria-label="Chọn tuần"></select>
+    <button class="tab" data-tab="overall" aria-selected="true">🔥 Top chung</button>
+    <button class="tab" data-tab="ai_dev" aria-selected="false">🤖 AI &amp; Dev tools</button>
+    <span class="spacer"></span>
+    <select id="lang" aria-label="Lọc ngôn ngữ"></select>
+  </div>
+
+  <p class="sub" id="note"></p>
+  <ol id="list"></ol>
+  <footer id="footer"></footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { data: null, tab: "overall", lang: "" };
+const fmt = (n) => n.toLocaleString("vi-VN");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const NOTES = {
+  overall: "10 repo tăng sao nhiều nhất tuần, mọi lĩnh vực.",
+  ai_dev: "10 repo AI / agent / MCP / skill / CLI nổi bật tiếp theo (không trùng tab Top chung).",
+};
+
+function render() {
+  const repos = state.data[state.tab].filter((r) => !state.lang || r.language === state.lang);
+  $("note").textContent = NOTES[state.tab];
+  $("list").innerHTML = repos.length ? repos.map((r) => `
+    <li>
+      <div class="rank">${state.data[state.tab].indexOf(r) + 1}</div>
+      <div>
+        <a class="name" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>
+        ${r.is_new ? '<span class="badge new">🆕 Mới</span>' : ""}
+        ${state.tab === "overall" && r.is_ai_dev ? '<span class="badge ai">AI/Dev</span>' : ""}
+        <p class="desc">${esc(r.description) || "<i>Không có mô tả</i>"}</p>
+        <div class="meta">
+          ${r.language ? `<span>● ${esc(r.language)}</span>` : ""}
+          <span>⭐ ${fmt(r.stars)}</span>
+          <span>🍴 ${fmt(r.forks)}</span>
+          ${r.license && r.license !== "NOASSERTION" ? `<span>📄 ${esc(r.license)}</span>` : ""}
+          ${r.created_at ? `<span>Tạo ${new Date(r.created_at).toLocaleDateString("vi-VN")}</span>` : ""}
+          ${r.homepage ? `<a href="${esc(r.homepage)}" target="_blank" rel="noopener">🔗 Website</a>` : ""}
+        </div>
+        ${r.topics?.length ? `<div class="topics">${r.topics.slice(0, 8).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>` : ""}
+      </div>
+      <div class="gain">+${fmt(r.stars_this_week)}<small>sao tuần này</small></div>
+    </li>`).join("") : '<p class="empty">Không có repo nào khớp bộ lọc.</p>';
+}
+
+function fillLangs() {
+  const langs = [...new Set([...state.data.overall, ...state.data.ai_dev].map((r) => r.language).filter(Boolean))].sort();
+  if (!langs.includes(state.lang)) state.lang = "";
+  $("lang").innerHTML = `<option value="">Mọi ngôn ngữ</option>` +
+    langs.map((l) => `<option ${l === state.lang ? "selected" : ""}>${esc(l)}</option>`).join("");
+}
+
+async function loadWeek(week) {
+  state.data = await (await fetch(`data/${week}.json`)).json();
+  $("footer").textContent = `Tuần ${week} · cập nhật ${new Date(state.data.generated_at).toLocaleString("vi-VN")} · từ ${state.data.candidates} repo trending`;
+  history.replaceState(null, "", `#${week}`);
+  fillLangs();
+  render();
+}
+
+document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => {
+  state.tab = btn.dataset.tab;
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b === btn));
+  render();
+}));
+$("lang").addEventListener("change", (e) => { state.lang = e.target.value; render(); });
+$("week").addEventListener("change", (e) => loadWeek(e.target.value));
+
+(async () => {
+  try {
+    const { weeks } = await (await fetch("data/index.json")).json();
+    const initial = weeks.includes(location.hash.slice(1)) ? location.hash.slice(1) : weeks[0];
+    $("week").innerHTML = weeks.map((w) => `<option ${w === initial ? "selected" : ""}>${w}</option>`).join("");
+    await loadWeek(initial);
+  } catch (e) {
+    $("list").innerHTML = '<p class="empty">Chưa có dữ liệu.</p>';
+  }
+})();
+</script>
+</body>
+</html>
